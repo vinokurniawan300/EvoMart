@@ -1,4 +1,4 @@
-&lt;div align=&quot;center&quot;&gt;
+<div align="center">
 <img src="banner.png" alt="EvoMart Banner" width="100%" />
 
 
