@@ -265,7 +265,7 @@ fun LayarLaporan(vm: AppViewModel, barang: List<Barang>) {
                         drawRoundRect(batang, Offset(i * lebar + lebar * 0.2f, size.height - t), Size(lebar * 0.6f, t), CornerRadius(8f))
                     }
                 }
-                Text(if (tren.isEmpty()) "Belum ada transaksi" else "${tren.firstKey()} – ${tren.lastKey()}", style = MaterialTheme.typography.bodySmall)
+                Text(if (tren.isEmpty()) "Belum ada transaksi" else "${tren.keys.first()} – ${tren.keys.last()}", style = MaterialTheme.typography.bodySmall)
             }
             Kartu {
                 Text("Produk Terlaris", style = MaterialTheme.typography.titleMedium)
