@@ -27,8 +27,8 @@ class Isian(val label: String, awal: String = "", val opsi: List<String> = empty
 }
 class Form(val judul: String, val isian: List<Isian>, val ok: (List<String>) -> Boolean)
 
-private fun hariIni() = LocalDate.now().toString()
-private fun String.angka() = trim().toLongOrNull() ?: -1L
+internal fun hariIni() = LocalDate.now().toString()
+internal fun String.angka() = trim().toLongOrNull() ?: -1L
 
 @Composable
 fun Input(f: Isian) {
@@ -86,7 +86,10 @@ fun App(vm: AppViewModel) {
                             "Akun" -> Icons.Default.Person
                             else -> Icons.Default.Menu
                         }
-                        ShortNavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(ikon, null) }, label = { Text(t) })
+                        ShortNavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = {
+                            val n = if (t == "Kasir") data.barang.sumOf { cart[it.kode] ?: 0L } else 0L
+                            BadgedBox(badge = { if (n > 0) Badge { Text("$n") } }) { Icon(ikon, null) }
+                        }, label = { Text(t) })
                     }
                 }
             },
@@ -115,7 +118,7 @@ fun App(vm: AppViewModel) {
                         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(8.dp)) {
                             Input(dari); Input(sampai)
                             Button(onClick = { hasil = vm.laporan(dari.teks.text.toString(), sampai.teks.text.toString()) }) { Text("Tampilkan") }
-                            Text(hasil)
+                            Text(rapikanRupiah(hasil))
                         }
                     }
                     else -> Daftar(data.pengguna, { form = formAkun(vm, null) }) { a ->
@@ -144,7 +147,7 @@ fun App(vm: AppViewModel) {
         )
     }
     s.pesan?.let {
-        AlertDialog(onDismissRequest = vm::tutupPesan, text = { Text(it) }, confirmButton = { TextButton(onClick = vm::tutupPesan) { Text("Tutup") } })
+        AlertDialog(onDismissRequest = vm::tutupPesan, text = { Text(rapikanRupiah(it)) }, confirmButton = { TextButton(onClick = vm::tutupPesan) { Text("Tutup") } })
     }
 }
 
@@ -163,7 +166,7 @@ fun BarisBarang(b: Barang, klik: (() -> Unit)?, aksi: @Composable () -> Unit) {
         headlineContent = { Text("${b.kode} · ${b.nama}") },
         supportingContent = {
             Column {
-                Text("${b.kategori} · Rp${b.hargaJual} · stok ${b.stok}" + if (tipis) " · MENIPIS" else "",
+                Text("${b.kategori} · ${rp(b.hargaJual)} · stok ${b.stok}" + if (tipis) " · MENIPIS" else "",
                     color = if (tipis) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 if (tipis) LinearWavyProgressIndicator(progress = { b.stok.toFloat() / b.stokMin.coerceAtLeast(1) })
             }
@@ -171,35 +174,6 @@ fun BarisBarang(b: Barang, klik: (() -> Unit)?, aksi: @Composable () -> Unit) {
         trailingContent = aksi,
         modifier = if (klik != null) Modifier.clickable(onClick = klik) else Modifier,
     )
-}
-
-@Composable
-fun Kasir(vm: AppViewModel, barang: List<Barang>, cart: MutableMap<String, Long>, buka: (Form) -> Unit) {
-    val total = barang.sumOf { (cart[it.kode] ?: 0L) * it.hargaJual }
-    Column {
-        LazyColumn(Modifier.weight(1f)) {
-            items(barang, key = { it.kode }) { b ->
-                val n = cart[b.kode] ?: 0L
-                BarisBarang(b, null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { if (n > 1) cart[b.kode] = n - 1 else cart.remove(b.kode) }, enabled = n > 0) { Text("−") }
-                        Text("$n")
-                        TextButton(onClick = { cart[b.kode] = n + 1 }, enabled = n < b.stok) { Text("+") }
-                    }
-                }
-            }
-        }
-        Button(
-            enabled = total > 0,
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            onClick = {
-                buka(Form("Total Rp$total", listOf(Isian("Tanggal", hariIni()), Isian("Uang dibayar"))) { v ->
-                    val item = barang.mapNotNull { b -> cart[b.kode]?.let { Item(b.kode, it) } }
-                    vm.jalankan(Aksi.Jual(v[0], item, v[1].angka())).also { if (it) cart.clear() }
-                })
-            },
-        ) { Text("Bayar Rp$total") }
-    }
 }
 
 private fun isianBarang(b: Barang?) = listOf(
