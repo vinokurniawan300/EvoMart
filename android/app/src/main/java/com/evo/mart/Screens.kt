@@ -1,7 +1,21 @@
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 package com.evo.mart
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,7 +24,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -52,16 +65,7 @@ fun App(vm: AppViewModel) {
     val data = s.data
     if (user == null || data == null) {
         form = null
-        val u = remember { TextFieldState() }
-        val p = remember { TextFieldState() }
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
-                Text("EvoMart", style = MaterialTheme.typography.displayMediumEmphasized)
-                OutlinedTextField(state = u, label = { Text("Username") }, modifier = Modifier.fillMaxWidth())
-                OutlinedSecureTextField(state = p, label = { Text("Password") }, modifier = Modifier.fillMaxWidth())
-                Button(onClick = { vm.login(u.text.toString(), p.text.toString()) }, Modifier.fillMaxWidth()) { Text("Masuk") }
-            }
-        }
+        Login(vm)
     } else {
         val tabs = when (user.role) {
             "Admin" -> listOf("Kasir", "Barang", "Gudang", "Laporan", "Akun")
@@ -73,66 +77,38 @@ fun App(vm: AppViewModel) {
         Scaffold(
             topBar = {
                 TopAppBar(title = { Text("$tab · ${user.nama}") }, actions = {
-                    IconButton(onClick = vm::logout) { Icon(Icons.Default.Close, "Logout") }
+                    IconButton(onClick = vm::logout) { Icon(Icons.Rounded.Close, "Logout") }
                 })
             },
             bottomBar = {
                 ShortNavigationBar {
                     tabs.forEach { t ->
                         val ikon = when (t) {
-                            "Kasir" -> Icons.Default.ShoppingCart
-                            "Gudang" -> Icons.Default.Home
-                            "Laporan" -> Icons.Default.DateRange
-                            "Akun" -> Icons.Default.Person
-                            else -> Icons.Default.Menu
+                            "Kasir" -> Icons.Rounded.ShoppingCart
+                            "Barang" -> Icons.Rounded.Inventory2
+                            "Gudang" -> Icons.Rounded.Warehouse
+                            "Laporan" -> Icons.Rounded.DateRange
+                            else -> Icons.Rounded.Person
                         }
-                        ShortNavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = {
-                            val n = if (t == "Kasir") data.barang.sumOf { cart[it.kode] ?: 0L } else 0L
-                            BadgedBox(badge = { if (n > 0) Badge { Text("$n") } }) { Icon(ikon, null) }
-                        }, label = { Text(t) })
+                        val n = if (t == "Kasir") data.barang.sumOf { cart[it.kode] ?: 0L } else 0L
+                        ShortNavigationBarItem(
+                            selected = tab == t,
+                            onClick = { tab = t },
+                            icon = { BadgedBox(badge = { if (n > 0) Badge { Text("$n") } }) { Icon(ikon, null) } },
+                            label = { Text(t) },
+                        )
                     }
                 }
             },
         ) { pad ->
             Box(Modifier.padding(pad).fillMaxSize()) {
+                val buka: (Form) -> Unit = { form = it }
                 when (tab) {
-                    "Kasir" -> Kasir(vm, data.barang, cart) { form = it }
-                    "Barang" -> Daftar(data.barang, if (user.role == "Admin") ({ form = formBarang(vm, null) }) else null) { b ->
-                        BarisBarang(b, if (user.role == "Admin") ({ form = formBarang(vm, b) }) else null) {
-                            if (user.role == "Admin") TextButton(onClick = {
-                                form = Form("Hapus ${b.nama}?", emptyList()) { vm.jalankan(Aksi.HapusBarang(b.kode)) }
-                            }) { Text("Hapus") }
-                        }
-                    }
-                    "Gudang" -> Column {
-                        Row(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { form = formMasuk(vm) }) { Text("Barang masuk") }
-                            FilledTonalButton(onClick = { form = formKeluar(vm) }) { Text("Barang keluar") }
-                        }
-                        LazyColumn { items(data.riwayat) { ListItem(headlineContent = { Text(it) }) } }
-                    }
-                    "Laporan" -> {
-                        val dari = remember { Isian("Dari (YYYY-MM-DD, opsional)") }
-                        val sampai = remember { Isian("Sampai (opsional)") }
-                        var hasil by remember { mutableStateOf("") }
-                        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                            Input(dari); Input(sampai)
-                            Button(onClick = { hasil = vm.laporan(dari.teks.text.toString(), sampai.teks.text.toString()) }) { Text("Tampilkan") }
-                            Text(rapikanRupiah(hasil))
-                        }
-                    }
-                    else -> Daftar(data.pengguna, { form = formAkun(vm, null) }) { a ->
-                        ListItem(
-                            headlineContent = { Text(a.nama) },
-                            supportingContent = { Text("${a.username} · ${a.role}") },
-                            modifier = Modifier.clickable { form = formAkun(vm, a) },
-                            trailingContent = {
-                                TextButton(onClick = {
-                                    form = Form("Hapus ${a.username}?", emptyList()) { vm.jalankan(Aksi.HapusPengguna(a.username)) }
-                                }) { Text("Hapus") }
-                            },
-                        )
-                    }
+                    "Kasir" -> Kasir(vm, data.barang, cart, buka)
+                    "Barang" -> LayarBarang(vm, data.barang, user.role == "Admin", buka)
+                    "Gudang" -> LayarGudang(vm, data.riwayat, buka)
+                    "Laporan" -> LayarLaporan(vm, data.barang)
+                    else -> LayarAkun(vm, data.pengguna, buka)
                 }
             }
         }
@@ -151,31 +127,6 @@ fun App(vm: AppViewModel) {
     }
 }
 
-@Composable
-fun <T> Daftar(data: List<T>, tambah: (() -> Unit)?, baris: @Composable (T) -> Unit) {
-    Column {
-        tambah?.let { Button(onClick = it, Modifier.padding(16.dp)) { Text("Tambah") } }
-        LazyColumn { items(data) { baris(it) } }
-    }
-}
-
-@Composable
-fun BarisBarang(b: Barang, klik: (() -> Unit)?, aksi: @Composable () -> Unit) {
-    val tipis = b.stok <= b.stokMin
-    ListItem(
-        headlineContent = { Text("${b.kode} · ${b.nama}") },
-        supportingContent = {
-            Column {
-                Text("${b.kategori} · ${rp(b.hargaJual)} · stok ${b.stok}" + if (tipis) " · MENIPIS" else "",
-                    color = if (tipis) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                if (tipis) LinearWavyProgressIndicator(progress = { b.stok.toFloat() / b.stokMin.coerceAtLeast(1) })
-            }
-        },
-        trailingContent = aksi,
-        modifier = if (klik != null) Modifier.clickable(onClick = klik) else Modifier,
-    )
-}
-
 private fun isianBarang(b: Barang?) = listOf(
     Isian("Nama", b?.nama ?: ""), Isian("Kategori", b?.kategori ?: ""),
     Isian("Harga beli", b?.hargaBeli?.toString() ?: ""), Isian("Harga jual", b?.hargaJual?.toString() ?: ""),
@@ -183,22 +134,22 @@ private fun isianBarang(b: Barang?) = listOf(
 )
 private fun barangDari(kode: String, v: List<String>) = Barang(kode, v[0], v[1], v[2].angka(), v[3].angka(), v[4].angka(), v[5].angka())
 
-private fun formBarang(vm: AppViewModel, b: Barang?) = Form(b?.kode ?: "Barang baru", isianBarang(b)) {
+internal fun formBarang(vm: AppViewModel, b: Barang?) = Form(b?.kode ?: "Barang baru", isianBarang(b)) {
     vm.jalankan(Aksi.SimpanBarang(barangDari(b?.kode ?: "", it)))
 }
-private fun formMasuk(vm: AppViewModel) = Form("Barang masuk", listOf(
+internal fun formMasuk(vm: AppViewModel) = Form("Barang masuk", listOf(
     Isian("Kode (kosong = barang baru)"), Isian("Jumlah (barang lama)"), Isian("Tanggal", hariIni()),
     Isian("Supplier"), Isian("Keterangan"),
 ) + isianBarang(null).map { Isian("Baru: ${it.label}") }) { v ->
     val b = if (v[0].isEmpty()) barangDari("", v.drop(5)) else Barang(v[0], "", "", 0, 0, 0, 0)
     vm.jalankan(Aksi.Masuk(b, v[1].angka(), v[2], v[3], v[4]))
 }
-private fun formKeluar(vm: AppViewModel) = Form("Barang keluar", listOf(
+internal fun formKeluar(vm: AppViewModel) = Form("Barang keluar", listOf(
     Isian("Kode"), Isian("Jumlah"), Isian("Jenis", "Rusak", listOf("Rusak", "Retur", "Lainnya")),
     Isian("Tanggal", hariIni()), Isian("Keterangan"),
 )) { v -> vm.jalankan(Aksi.Keluar(v[0], v[1].angka(), v[2], v[3], v[4])) }
 
-private fun formAkun(vm: AppViewModel, a: Pengguna?) = Form(a?.username ?: "Akun baru", listOfNotNull(
+internal fun formAkun(vm: AppViewModel, a: Pengguna?) = Form(a?.username ?: "Akun baru", listOfNotNull(
     Isian("Username", a?.username ?: ""), Isian("Password" + if (a != null) " (kosong = tetap)" else ""),
     Isian("Nama", a?.nama ?: ""),
     if (a == null) Isian("Role", "Kasir", listOf("Admin", "Kasir", "Gudang")) else null,

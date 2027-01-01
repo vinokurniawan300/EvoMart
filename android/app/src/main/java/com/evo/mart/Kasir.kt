@@ -100,7 +100,9 @@ fun Kasir(vm: AppViewModel, barang: List<Barang>, cart: MutableMap<String, Long>
             ) {
                 items(tampil, key = { it.kode }) { b ->
                     val n = cart[b.kode] ?: 0L
-                    Produk(b, n) { baru -> if (baru <= 0) cart.remove(b.kode) else cart[b.kode] = baru }
+                    Produk(b, n) {
+                        Stepper(b, n) { baru -> if (baru <= 0) cart.remove(b.kode) else cart[b.kode] = baru }
+                    }
                 }
             }
             Surface(
@@ -121,7 +123,7 @@ fun Kasir(vm: AppViewModel, barang: List<Barang>, cart: MutableMap<String, Long>
 }
 
 @Composable
-private fun Produk(b: Barang, n: Long, ubah: (Long) -> Unit) {
+fun Produk(b: Barang, n: Long, aksi: @Composable () -> Unit) {
     val warna = MaterialTheme.colorScheme
     val tipis = b.stok <= b.stokMin
     val efek = MaterialTheme.motionScheme.defaultEffectsSpec<androidx.compose.ui.graphics.Color>()
@@ -146,13 +148,7 @@ private fun Produk(b: Barang, n: Long, ubah: (Long) -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Surface(shape = RoundedCornerShape(50), color = warna.surfaceContainerHighest) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { ubah(n - 1) }, enabled = n > 0) { Icon(Icons.Rounded.Remove, "Kurangi") }
-                    Text("$n", style = MaterialTheme.typography.titleSmall)
-                    IconButton(onClick = { ubah(n + 1) }, enabled = n < b.stok) { Icon(Icons.Rounded.Add, "Tambah") }
-                }
-            }
+            aksi()
         }
     }
 }
@@ -204,4 +200,16 @@ private fun Bayar(vm: AppViewModel, ctx: Context, barang: List<Barang>, cart: Mu
             }
         },
     )
+}
+
+@Composable
+private fun Stepper(b: Barang, n: Long, ubah: (Long) -> Unit) {
+    val warna = MaterialTheme.colorScheme
+            Surface(shape = RoundedCornerShape(50), color = warna.surfaceContainerHighest) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { ubah(n - 1) }, enabled = n > 0) { Icon(Icons.Rounded.Remove, "Kurangi") }
+                    Text("$n", style = MaterialTheme.typography.titleSmall)
+                    IconButton(onClick = { ubah(n + 1) }, enabled = n < b.stok) { Icon(Icons.Rounded.Add, "Tambah") }
+                }
+            }
 }
