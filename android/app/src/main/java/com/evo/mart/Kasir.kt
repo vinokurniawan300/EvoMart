@@ -34,14 +34,6 @@ fun rp(n: Long): String = (if (n < 0) "-Rp" else "Rp") + NumberFormat.getInteger
 /** Memformat angka pada teks buatan Rust (struk, laporan, pesan) tanpa mengubah core. */
 fun rapikanRupiah(teks: String) = Regex("Rp(\\d+)").replace(teks) { rp(it.groupValues[1].toLong()) }
 
-private fun ikon(b: Barang) = when {
-    b.nama.contains("roti", true) -> Icons.Rounded.BakeryDining
-    b.kategori.equals("Makanan", true) -> Icons.Rounded.RamenDining
-    b.kategori.equals("Minuman", true) -> Icons.Rounded.LocalDrink
-    b.kategori.equals("ATK", true) -> Icons.Rounded.Edit
-    else -> Icons.Rounded.Inventory2
-}
-
 @Composable
 fun Kasir(vm: AppViewModel, barang: List<Barang>, cart: MutableMap<String, Long>, buka: (Form) -> Unit) {
     val ctx = LocalContext.current
@@ -131,9 +123,7 @@ fun Produk(b: Barang, n: Long, aksi: @Composable () -> Unit) {
     val garis by animateColorAsState(if (n > 0) warna.primary else warna.outlineVariant, efek, label = "garis")
     Surface(shape = RoundedCornerShape(20.dp), color = latar, contentColor = warna.onSurface, border = BorderStroke(1.dp, garis), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = RoundedCornerShape(14.dp), color = warna.surfaceContainerHighest) {
-                Icon(ikon(b), null, Modifier.padding(12.dp).size(28.dp), tint = warna.primary)
-            }
+            CategoryBadge(b.kategori, b.nama)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp), Arrangement.spacedBy(2.dp)) {
                 Text("${b.kode} · ${b.nama}", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
