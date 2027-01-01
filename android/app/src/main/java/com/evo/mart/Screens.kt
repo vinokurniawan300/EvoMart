@@ -106,7 +106,7 @@ fun App(vm: AppViewModel) {
                 when (tab) {
                     "Kasir" -> Kasir(vm, data.barang, cart, buka)
                     "Barang" -> LayarBarang(vm, data.barang, user.role == "Admin", buka)
-                    "Gudang" -> LayarGudang(vm, data.riwayat, buka)
+                    "Gudang" -> LayarGudang(vm, data.barang, data.riwayat, buka)
                     "Laporan" -> LayarLaporan(vm, data.barang)
                     else -> LayarAkun(vm, data.pengguna, buka)
                 }
@@ -136,13 +136,6 @@ private fun barangDari(kode: String, v: List<String>) = Barang(kode, v[0], v[1],
 
 internal fun formBarang(vm: AppViewModel, b: Barang?) = Form(b?.kode ?: "Barang baru", isianBarang(b)) {
     vm.jalankan(Aksi.SimpanBarang(barangDari(b?.kode ?: "", it)))
-}
-internal fun formMasuk(vm: AppViewModel) = Form("Barang masuk", listOf(
-    Isian("Kode (kosong = barang baru)"), Isian("Jumlah (barang lama)"), Isian("Tanggal", hariIni()),
-    Isian("Supplier"), Isian("Keterangan"),
-) + isianBarang(null).map { Isian("Baru: ${it.label}") }) { v ->
-    val b = if (v[0].isEmpty()) barangDari("", v.drop(5)) else Barang(v[0], "", "", 0, 0, 0, 0)
-    vm.jalankan(Aksi.Masuk(b, v[1].angka(), v[2], v[3], v[4]))
 }
 internal fun formKeluar(vm: AppViewModel) = Form("Barang keluar", listOf(
     Isian("Kode"), Isian("Jumlah"), Isian("Jenis", "Rusak", listOf("Rusak", "Retur", "Lainnya")),

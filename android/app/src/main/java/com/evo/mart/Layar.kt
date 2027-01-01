@@ -165,8 +165,9 @@ fun LayarBarang(vm: AppViewModel, barang: List<Barang>, admin: Boolean, buka: (F
 }
 
 @Composable
-fun LayarGudang(vm: AppViewModel, riwayat: List<String>, buka: (Form) -> Unit) {
+fun LayarGudang(vm: AppViewModel, barang: List<Barang>, riwayat: List<String>, buka: (Form) -> Unit) {
     var masuk by remember { mutableStateOf(true) }
+    var lembar by remember { mutableStateOf(false) }
     val warna = MaterialTheme.colorScheme
     // Format dari core: "MSK tanggal · nama +n · supplier · petugas ket"
     val log = riwayat.map { it.split(" · ") }
@@ -204,7 +205,8 @@ fun LayarGudang(vm: AppViewModel, riwayat: List<String>, buka: (Form) -> Unit) {
                 }
             }
         }
-        Tambah(if (masuk) "Catat masuk" else "Catat keluar") { buka(if (masuk) formMasuk(vm) else formKeluar(vm)) }
+        Tambah(if (masuk) "Catat masuk" else "Catat keluar") { if (masuk) lembar = true else buka(formKeluar(vm)) }
+        if (lembar) LembarMasuk(vm, barang) { lembar = false }
     }
 }
 
@@ -214,10 +216,11 @@ fun LayarLaporan(vm: AppViewModel, barang: List<Barang>) {
     val dari = rememberTextFieldState(hari.toString())
     val sampai = rememberTextFieldState(hari.toString())
     var rentang by remember { mutableStateOf("Hari ini") }
-    var hasil by remember { mutableStateOf("") }
-    fun muat() { hasil = vm.laporan(dari.text.toString().trim(), sampai.text.toString().trim()) }
+    var laporan by remember { mutableStateOf<Laporan?>(null) }
+    fun muat() { laporan = vm.laporan(dari.text.toString().trim(), sampai.text.toString().trim()) }
     LaunchedEffect(Unit) { muat() }
     val warna = MaterialTheme.colorScheme
+    val hasil = laporan?.teks.orEmpty()
     // Dibaca dari teks laporan core: (tanggal, total) dan (nama, jumlah)
     val trx = Regex("(?m)^TRX\\d+ (\\S+) .* item · Rp(\\d+)$").findAll(hasil).map { it.groupValues[1] to it.groupValues[2].toLong() }.toList()
     val laris = Regex("(?m)^\\d+\\. (.+): (\\d+)$").findAll(hasil).map { it.groupValues[1] to it.groupValues[2].toLong() }.toList()
@@ -248,7 +251,8 @@ fun LayarLaporan(vm: AppViewModel, barang: List<Barang>) {
         }
         if ("PENJUALAN" !in hasil) Kartu { Text(hasil) } else {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Kartu(Modifier.weight(1f)) { Text("Omzet"); Text(rp(omzet), style = MaterialTheme.typography.headlineSmall) }
+                Kartu(Modifier.weight(1f)) { Text("Omzet bersih"); Text(rp(laporan?.omzetBersih ?: 0), style = MaterialTheme.typography.headlineSmall)
+                    Text("Penjualan ${rp(laporan?.penjualanKotor ?: 0)} · Belanja stok -${rp(laporan?.belanjaStok ?: 0)}", style = MaterialTheme.typography.bodySmall) }
                 Kartu(Modifier.weight(1f)) {
                     Text("Transaksi"); Text("${trx.size}", style = MaterialTheme.typography.headlineSmall)
                     Text("Rata-rata ${rp(if (trx.isEmpty()) 0 else omzet / trx.size)}", style = MaterialTheme.typography.bodySmall)

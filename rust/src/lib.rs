@@ -26,7 +26,9 @@ pub struct Item { pub kode: String, pub jumlah: i64 }
 #[derive(Clone, Serialize, Deserialize)]
 struct Jual { nomor: String, tanggal: String, kasir: String, total: i64, item: Vec<(String, i64)> }
 #[derive(Clone, Serialize, Deserialize)]
-struct Mutasi { masuk: bool, jumlah: i64, teks: String }
+struct Mutasi { masuk: bool, jumlah: i64, teks: String, #[serde(default)] belanja: i64 }
+#[derive(uniffi::Record)]
+pub struct Laporan { pub teks: String, pub penjualan_kotor: i64, pub belanja_stok: i64, pub omzet_bersih: i64 }
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct Db { akun: Vec<Akun>, barang: Vec<Barang>, jual: Vec<Jual>, mutasi: Vec<Mutasi> }
 
@@ -47,7 +49,7 @@ fn hash(s: &str) -> String { format!("{:x}", Sha256::digest(s.as_bytes())) }
 fn cek_tanggal(t: &str) -> Result<(), Galat> {
     let p: Vec<u32> = t.split('-').filter_map(|x| x.parse().ok()).collect();
     let ok = t.len() == 10 && p.len() == 3 && (1..=12).contains(&p[1]) && {
-        let kabisat = p[0] % 4 == 0 && (p[0] % 100 != 0 || p[0] % 400 == 0);
+        let kabisat = p[0].is_multiple_of(4) && (!p[0].is_multiple_of(100) || p[0].is_multiple_of(400));
         let maks = match p[1] { 2 => 28 + kabisat as u32, 4 | 6 | 9 | 11 => 30, _ => 31 };
         (1..=maks).contains(&p[2])
     };
@@ -129,13 +131,19 @@ fn terapkan(db: &mut Db, u: &Pengguna, aksi: Aksi) -> Result<String, Galat> {
                 (simpan_barang(db, barang)?, n)
             } else {
                 wajib(jumlah > 0, "Jumlah minimal 1")?;
+                wajib(barang.harga_beli >= 0 && barang.harga_jual >= 0, "Harga tidak boleh negatif")?;
                 let i = cari(db, &barang.kode)?;
-                db.barang[i].stok += jumlah;
+                let b = &mut db.barang[i];
+                b.stok = b.stok.checked_add(jumlah).ok_or_else(|| galat("Jumlah terlalu besar"))?;
+                // 0 = harga tidak diisi, pakai harga lama
+                if barang.harga_beli > 0 { b.harga_beli = barang.harga_beli; }
+                if barang.harga_jual > 0 { b.harga_jual = barang.harga_jual; }
                 (i, jumlah)
             };
             if n > 0 {
                 let teks = format!("MSK {tanggal} · {} +{n} · {supplier} · {} {ket}", db.barang[i].nama, u.nama);
-                db.mutasi.push(Mutasi { masuk: true, jumlah: n, teks });
+                let belanja = n.checked_mul(db.barang[i].harga_beli).ok_or_else(|| galat("Total belanja terlalu besar"))?;
+                db.mutasi.push(Mutasi { masuk: true, jumlah: n, teks, belanja });
             }
         }
         Aksi::Keluar { kode, jumlah, jenis, tanggal, ket } => {
@@ -145,7 +153,7 @@ fn terapkan(db: &mut Db, u: &Pengguna, aksi: Aksi) -> Result<String, Galat> {
             wajib(jumlah > 0 && jumlah <= b.stok, "Jumlah tidak valid atau melebihi stok")?;
             b.stok -= jumlah;
             let teks = format!("KLR {tanggal} · {} -{jumlah} · {jenis} · {} {ket}", b.nama, u.nama);
-            db.mutasi.push(Mutasi { masuk: false, jumlah, teks });
+            db.mutasi.push(Mutasi { masuk: false, jumlah, teks, belanja: 0 });
         }
     }
     Ok("Berhasil disimpan".into())
@@ -200,7 +208,7 @@ impl Toko {
             riwayat: g.0.mutasi.iter().rev().map(|m| m.teks.clone()).collect(),
         }
     }
-    pub fn laporan(&self, dari: String, sampai: String) -> Result<String, Galat> {
+    pub fn laporan(&self, dari: String, sampai: String) -> Result<Laporan, Galat> {
         for t in [&dari, &sampai] { if !t.is_empty() { cek_tanggal(t)?; } }
         let g = self.isi.lock().unwrap();
         let role = g.1.as_ref().map(|u| u.role.clone()).unwrap_or_default();
@@ -210,10 +218,13 @@ impl Toko {
         let terjual: i64 = db.jual.iter().flat_map(|j| &j.item).map(|i| i.1).sum();
         let menipis = db.barang.iter().filter(|b| b.stok <= b.stok_min).count();
         let mut out = format!("STOK & GUDANG\nMasuk: {}\nKeluar non-penjualan: {}\nTerjual: {terjual}\nBarang menipis: {menipis}\n", jumlah(true), jumlah(false));
+        let dalam = |t: &str| (dari.is_empty() || t >= dari.as_str()) && (sampai.is_empty() || t <= sampai.as_str());
+        // teks mutasi: "MSK tanggal · ..."
+        let belanja_stok: i64 = db.mutasi.iter().filter(|m| m.masuk && dalam(m.teks.split(' ').nth(1).unwrap_or(""))).map(|m| m.belanja).sum();
         if role == "Admin" {
             let (mut total, mut n, mut laris) = (0, 0, HashMap::<&str, i64>::new());
             out += "\nPENJUALAN\n";
-            for j in db.jual.iter().filter(|j| (dari.is_empty() || j.tanggal >= dari) && (sampai.is_empty() || j.tanggal <= sampai)) {
+            for j in db.jual.iter().filter(|j| dalam(&j.tanggal)) {
                 let qty: i64 = j.item.iter().map(|i| i.1).sum();
                 out += &format!("{} {} {} · {qty} item · Rp{}\n", j.nomor, j.tanggal, j.kasir, j.total);
                 total += j.total;
@@ -221,10 +232,31 @@ impl Toko {
                 for (nama, q) in &j.item { *laris.entry(nama).or_default() += q; }
             }
             let mut laris: Vec<_> = laris.into_iter().collect();
-            laris.sort_by(|a, b| b.1.cmp(&a.1));
+            laris.sort_by_key(|x| std::cmp::Reverse(x.1));
             out += &format!("Transaksi: {n}\nPendapatan: Rp{total}\n\nTERLARIS\n");
             for (i, (nama, q)) in laris.iter().take(5).enumerate() { out += &format!("{}. {nama}: {q}\n", i + 1); }
         }
-        Ok(out)
+        let penjualan_kotor: i64 = if role == "Admin" { db.jual.iter().filter(|j| dalam(&j.tanggal)).map(|j| j.total).sum() } else { 0 };
+        Ok(Laporan { teks: out, penjualan_kotor, belanja_stok, omzet_bersih: penjualan_kotor - belanja_stok })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn restok_memotong_omzet() {
+        let dir = std::env::temp_dir().join(format!("evomart-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let toko = Toko::new(dir.to_string_lossy().into()).unwrap();
+        toko.login("admin".into(), "admin123".into()).unwrap();
+        let barang = Barang { kode: "B004".into(), nama: String::new(), kategori: String::new(), harga_beli: 1500, harga_jual: 3000, stok: 0, stok_min: 0 };
+        toko.jalankan(Aksi::Masuk { barang, jumlah: 20, tanggal: "2027-01-01".into(), supplier: "A".into(), ket: String::new() }).unwrap();
+        let b = &toko.snapshot().barang[3];
+        assert_eq!((b.stok, b.harga_jual), (25, 3000));
+        let l = toko.laporan("2027-01-01".into(), "2027-01-01".into()).unwrap();
+        assert_eq!((l.penjualan_kotor, l.belanja_stok, l.omzet_bersih), (0, 30000, -30000));
+        fs::remove_dir_all(dir).unwrap();
     }
 }

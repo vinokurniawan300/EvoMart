@@ -29,7 +29,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.text.NumberFormat
 import java.util.Locale
 
-fun rp(n: Long): String = "Rp" + NumberFormat.getIntegerInstance(Locale.forLanguageTag("id-ID")).format(n)
+fun rp(n: Long): String = (if (n < 0) "-Rp" else "Rp") + NumberFormat.getIntegerInstance(Locale.forLanguageTag("id-ID")).format(kotlin.math.abs(n))
 
 /** Memformat angka pada teks buatan Rust (struk, laporan, pesan) tanpa mengubah core. */
 fun rapikanRupiah(teks: String) = Regex("Rp(\\d+)").replace(teks) { rp(it.groupValues[1].toLong()) }

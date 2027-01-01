@@ -27,8 +27,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val hasil = toko.jalankan(a)
         state.update { it.copy(data = toko.snapshot(), pesan = hasil) }
     }
-    fun laporan(dari: String, sampai: String): String {
-        var hasil = ""
+    fun laporan(dari: String, sampai: String): Laporan? {
+        var hasil: Laporan? = null
         coba { hasil = toko.laporan(dari, sampai) }
         return hasil
     }
