@@ -13,7 +13,6 @@ android {
         versionName = "1.0"
     }
     buildFeatures { compose = true }
-    sourceSets["main"].java.srcDir("build/generated/uniffi")
     sourceSets["main"].jniLibs.srcDir("build/rustJniLibs")
 }
 dependencies {
