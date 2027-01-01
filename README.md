@@ -1,4 +1,3 @@
-<div align="center">
 <img src="banner.png" alt="EvoMart Banner" width="100%" />
 
 
