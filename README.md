@@ -1,6 +1,8 @@
 <div align="center">
 
-<h1>🛍️ EvoMart</h1>
+<img src="docs/icon.svg" width="128" alt="Ikon EvoMart">
+
+<h1>EvoMart</h1>
 
 <p><b>Kelola toko lebih cepat.</b><br>Aplikasi kasir dan stok Android yang berjalan sepenuhnya offline.</p>
 
