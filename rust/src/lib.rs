@@ -32,6 +32,9 @@ pub struct Laporan { pub teks: String, pub penjualan_kotor: i64, pub belanja_sto
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct Db { akun: Vec<Akun>, barang: Vec<Barang>, jual: Vec<Jual>, mutasi: Vec<Mutasi> }
 
+#[derive(Serialize, Deserialize)]
+struct Cadangan { aplikasi: String, versi: u32, data: Db }
+
 #[derive(uniffi::Enum)]
 pub enum Aksi {
     SimpanPengguna { asal: String, username: String, sandi: String, nama: String, role: String },
@@ -170,8 +173,43 @@ fn awal() -> Db {
     Db { akun, barang, ..Default::default() }
 }
 
+fn periksa(db: &Db) -> Result<(), Galat> {
+    let mut nama = std::collections::HashSet::new();
+    wajib(db.akun.iter().all(|a| !a.info.username.is_empty() && nama.insert(&a.info.username) && ["Admin", "Kasir", "Gudang"].contains(&a.info.role.as_str())), "Data akun tidak valid")?;
+    wajib(db.akun.iter().any(|a| a.info.role == "Admin"), "Cadangan tidak punya akun Admin")?;
+    let mut kode = std::collections::HashSet::new();
+    wajib(db.barang.iter().all(|b| b.kode.strip_prefix('B').is_some_and(|n| n.parse::<u32>().is_ok_and(|n| n < u32::MAX)) && kode.insert(&b.kode) && [b.harga_beli, b.harga_jual, b.stok, b.stok_min].iter().all(|n| *n >= 0)), "Data barang tidak valid")
+}
+
+impl Toko {
+    fn tulis(&self, db: &Db) -> Result<(), Galat> {
+        let tmp = self.path.with_extension("tmp");
+        serde_json::to_vec(db).ok().and_then(|b| fs::write(&tmp, b).ok()).and_then(|_| fs::rename(&tmp, &self.path).ok()).ok_or_else(|| galat("Gagal menyimpan"))
+    }
+    fn hanya_admin(u: &Option<Pengguna>) -> Result<(), Galat> {
+        wajib(u.as_ref().is_some_and(|u| u.role == "Admin"), "Akses ditolak")
+    }
+}
+
 #[uniffi::export]
 impl Toko {
+    pub fn ekspor(&self) -> Result<String, Galat> {
+        let g = self.isi.lock().unwrap();
+        Self::hanya_admin(&g.1)?;
+        serde_json::to_string(&Cadangan { aplikasi: "evomart".into(), versi: 1, data: g.0.clone() }).map_err(|_| galat("Gagal mengekspor"))
+    }
+    /// Mengganti seluruh data, lalu logout.
+    pub fn impor(&self, json: String) -> Result<(), Galat> {
+        let mut g = self.isi.lock().unwrap();
+        Self::hanya_admin(&g.1)?;
+        let c: Cadangan = serde_json::from_str(&json).map_err(|_| galat("File bukan cadangan EvoMart"))?;
+        wajib(c.aplikasi == "evomart" && c.versi == 1, "Versi cadangan tidak didukung")?;
+        periksa(&c.data)?;
+        self.tulis(&c.data)?;
+        *g = (c.data, None);
+        Ok(())
+    }
+
     #[uniffi::constructor]
     pub fn new(dir: String) -> Result<Self, Galat> {
         let path = PathBuf::from(dir).join("evomart.json");
@@ -194,8 +232,7 @@ impl Toko {
         let u = g.1.clone().ok_or_else(|| galat("Belum login"))?;
         let mut baru = g.0.clone(); // gagal di tengah = data lama tetap utuh
         let hasil = terapkan(&mut baru, &u, aksi)?;
-        let tmp = self.path.with_extension("tmp");
-        serde_json::to_vec(&baru).ok().and_then(|b| fs::write(&tmp, b).ok()).and_then(|_| fs::rename(&tmp, &self.path).ok()).ok_or_else(|| galat("Gagal menyimpan"))?;
+        self.tulis(&baru)?;
         g.0 = baru;
         Ok(hasil)
     }
@@ -257,6 +294,22 @@ mod tests {
         assert_eq!((b.stok, b.harga_jual), (25, 3000));
         let l = toko.laporan("2027-01-01".into(), "2027-01-01".into()).unwrap();
         assert_eq!((l.penjualan_kotor, l.belanja_stok, l.omzet_bersih), (0, 30000, -30000));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn ekspor_lalu_impor() {
+        let dir = std::env::temp_dir().join(format!("evomart-cadangan-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let toko = Toko::new(dir.to_string_lossy().into()).unwrap();
+        assert!(toko.ekspor().is_err());
+        toko.login("admin".into(), "admin123".into()).unwrap();
+        let cadangan = toko.ekspor().unwrap();
+        toko.jalankan(Aksi::HapusBarang { kode: "B001".into() }).unwrap();
+        assert!(toko.impor("{}".into()).is_err());
+        toko.impor(cadangan).unwrap();
+        assert_eq!(toko.snapshot().barang.len(), 4);
+        assert!(toko.ekspor().is_err()); // sudah logout
         fs::remove_dir_all(dir).unwrap();
     }
 }

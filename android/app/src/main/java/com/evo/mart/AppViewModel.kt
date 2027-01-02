@@ -32,5 +32,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         coba { hasil = toko.laporan(dari, sampai) }
         return hasil
     }
+    fun ekspor(): String? {
+        var hasil: String? = null
+        coba { hasil = toko.ekspor() }
+        return hasil
+    }
+    fun impor(json: String) = coba {
+        toko.impor(json)
+        state.value = UiState(pesan = "Data berhasil diimpor. Silakan login lagi.")
+    }
+    fun info(pesan: String) = state.update { it.copy(pesan = pesan) }
     fun tutupPesan() = state.update { it.copy(pesan = null) }
 }

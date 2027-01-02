@@ -294,6 +294,7 @@ fun LayarAkun(vm: AppViewModel, akun: List<Pengguna>, buka: (Form) -> Unit) {
         LazyColumn(contentPadding = tepi, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Cari(cari, "Cari pengguna...") }
             item { Pil("${akun.size} akun aktif") }
+            item { CadanganData(vm, buka) }
             items(akun.filter { it.nama.contains(q, true) || it.username.contains(q, true) }, key = { it.username }) { a ->
                 val latar = when (a.role) { "Admin" -> warna.primaryContainer; "Kasir" -> warna.tertiaryContainer; else -> warna.secondaryContainer }
                 Kartu {
