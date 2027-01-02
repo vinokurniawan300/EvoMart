@@ -1,107 +1,79 @@
-<img src="banner.png" alt="EvoMart Banner" width="100%" />
+<div align="center">
 
+<h1>🛍️ EvoMart</h1>
 
-# EvoMart
+<p><b>Kelola toko lebih cepat.</b><br>Aplikasi kasir dan stok Android yang berjalan sepenuhnya offline.</p>
 
-**Aplikasi Kasir & Manajemen Toko berbasis Rust + Jetpack Compose Material 3 Expressive**
+![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
+![Rust](https://img.shields.io/badge/Core-Rust-000000?logo=rust&logoColor=white)
+![Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)
+![Material 3](https://img.shields.io/badge/Material%203-Expressive-6750A4?logo=materialdesign&logoColor=white)
 
-[Release](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Fvinokurniawan300%2FEvoMart%2Freleases)
+[**⬇️ Unduh rilis terbaru**](../../releases/latest)
 
-
-
-
-
-Kelola kasir, katalog barang, stok gudang, laporan omzet, dan akun pegawai dalam satu aplikasi Android modern dengan dukungan **Dynamic Color Palette (Material You)** dan **Themed Icon**.
-
-[Unduh Rilis Terbaru](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Fvinokurniawan300%2FEvoMart%2Freleases%2Flatest) · [Laporkan Bug](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Fvinokurniawan300%2FEvoMart%2Fissues)
-
-&lt;/div&gt;
+</div>
 
 ---
 
-## Fitur Utama
+## ✨ Fitur
 
-- **Kasir (POS)** — Pencarian barang & ikon scan barcode, filter kategori cepat, stepper kuantitas `- / +` interaktif, indikator stok menipis (`LinearWavyProgressIndicator`), serta *floating checkout bar* dengan `SplitButtonLayout`.
-- **Manajemen Barang** — Ringkasan jumlah produk dan peringatan restok, tombol edit/hapus praktis, `ExtendedFloatingActionButton` untuk tambah produk, dan ikon kategori otomatis (`CategoryBadge` dengan *keyword mapping* + monogram inisial berwarna).
-- **Gudang & Mutasi Stok** — Toggle **Barang masuk / Barang keluar**, `ModalBottomSheet` **Catat Barang Masuk** yang memisahkan mode **Barang lama** dan **Barang baru**, input harga beli & harga jual, serta kalkulasi otomatis **total belanja stok** yang memotong omzet.
-- **Laporan Keuangan** — Filter rentang tanggal cepat, ringkasan KPI (**Omzet bersih**, **Penjualan kotor**, **Belanja stok**, dan **Transaksi**), grafik tren penjualan, serta daftar produk terlaris.
-- **Manajemen Akun & Peran** — Kelola pengguna berdasarkan peran (**Admin**, **Kasir**, dan **Gudang**) dengan avatar monogram dan pencarian cepat.
-- **Tampilan Native Material 3 Expressive** — Menggunakan `MaterialExpressiveTheme`, fisika gerak `MotionScheme.expressive()`, adaptive icon dengan layer *monochrome* (Android 13+), dan *dynamic color* otomatis (Android 12+).
+| Menu | Yang bisa dilakukan |
+|---|---|
+| 🛒 **Kasir** | Cari atau scan barang, filter kategori, keranjang, bayar Tunai/QRIS, simpan draft |
+| 📦 **Barang** | Tambah, ubah, hapus, dan pantau stok menipis |
+| 🏬 **Gudang** | Catat barang masuk dan keluar beserta riwayatnya |
+| 📊 **Laporan** | Omzet bersih, jumlah transaksi, tren penjualan, produk terlaris |
+| 👤 **Akun** | Kelola pengguna dan peran |
 
----
+Tampilan mengikuti warna wallpaper (Material You, Android 12+), mendukung mode terang dan gelap.
 
-## Arsitektur & Struktur Proyek
+> **Catatan:** QRIS hanya mencatat pembayaran sejumlah total, tanpa verifikasi. Scan barcode mencocokkan **kode barang** dan membutuhkan Google Play services.
 
-EvoMart menggabungkan inti logika bisnis yang cepat dan aman di **Rust** dengan antarmuka native **Jetpack Compose** di Android:
+## 🔐 Peran & akun awal
+
+| Peran | Akses | Username | Password |
+|---|---|---|---|
+| Admin | Semua menu | `admin` | `admin123` |
+| Kasir | Kasir, Barang (lihat) | `kasir1` | `kasir123` |
+| Gudang | Gudang, Barang (lihat), Laporan stok | `gudang1` | `gudang123` |
+
+⚠️ **Segera ganti password bawaan** lewat menu **Akun** sebelum dipakai sungguhan.
+
+## 🧱 Arsitektur
+
+```mermaid
+flowchart LR
+    UI["Jetpack Compose<br/>(Kotlin)"] <-->|UniFFI| Core["Logika bisnis<br/>(Rust)"]
+    Core <--> Data[("evomart.json<br/>di perangkat")]
+```
 
 ```text
 EvoMart/
-├── .github/workflows/    # Otomasi build APK & CI melalui GitHub Actions
-├── android/              # Aplikasi Android (Kotlin + Jetpack Compose M3 Expressive)
-├── rust/                 # Rust core (logika bisnis, mutasi stok, laporan)
-├── build.sh              # Skrip build pustaka native Rust & APK debug
-└── pasang-kunci.sh       # Skrip konfigurasi signing / kunci aplikasi
+├── rust/                 # logika bisnis dan test
+├── android/              # aplikasi Compose
+├── .github/workflows/    # build APK dan rilis otomatis
+└── build.sh              # build lengkap
 ```
 
----
+## 🚀 Build
 
-## Prasyarat
+**Lewat GitHub Actions:** push ke `main`, lalu unduh artifact `EvoMart-debug` dari tab **Actions**.
 
-- **Rust** (`rustup` dan `cargo`)
-- **cargo-ndk**
-- **Android SDK 37** & **NDK 28+**
-- **JDK 17+**
-- **Gradle 9.3+**
+**Di komputer:** butuh Rust, JDK 17, Gradle 9.3.1, Android SDK 37, dan NDK 28.
 
----
-
-## Cara Build
-
-1. **Clone repositori**
-   ```bash
-   git clone https://github.com/vinokurniawan300/EvoMart.git
-   cd EvoMart
-   ```
-
-2. **Pasang target Android Rust & `cargo-ndk`**
-   ```bash
-   rustup target add aarch64-linux-android x86_64-linux-android
-   cargo install cargo-ndk
-   ```
-
-3. **Jalankan skrip build**
-   ```bash
-   chmod +x build.sh
-   ./build.sh
-   ```
-
-Hasil APK debug akan tersedia di:
-```text
-android/app/build/outputs/apk/debug/
+```bash
+rustup target add aarch64-linux-android x86_64-linux-android
+cargo install cargo-ndk
+./build.sh            # APK debug
 ```
 
----
+## 📦 Rilis
 
-## Akun Awal (Default)
+Isi secret `KEYSTORE_BASE64` dan `KEYSTORE_PASSWORD` (alias kunci: `evomart`), lalu push tag:
 
-| Peran | Username | Password |
-| :--- | :--- | :--- |
-| **Administrator Toko** | `admin` | `admin123` |
-| **Kasir** | `kasir1` | `kasir123` |
-| **Gudang** | `gudang1` | `gudang123` |
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
 
-> Pastikan segera mengganti password bawaan jika aplikasi digunakan untuk operasional toko nyata.
-
----
-
-## Unduh APK
-
-Tidak ingin build dari kode sumber? Ambil APK rilis siap pasang langsung dari halaman [GitHub Releases](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Fvinokurniawan300%2FEvoMart%2Freleases%2Flatest) (**EvoMart 1.0.0**).
-
----
-
-&lt;div align=&quot;center&quot;&gt;
-
-Dibuat dengan **Rust** & **Jetpack Compose Material 3 Expressive** oleh [@vinokurniawan300](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Fvinokurniawan300)
-
-&lt;/div&gt;
+APK bertanda tangan akan muncul di halaman **Releases**. Jangan pernah meng-commit file keystore.
