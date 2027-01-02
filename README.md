@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/icon.svg" width="128" alt="Ikon EvoMart">
+<img src="icon.svg" width="128" alt="Ikon EvoMart">
 
 <h1>EvoMart</h1>
 
